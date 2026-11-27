@@ -1,0 +1,18 @@
+[project]
+name = "cli"
+dynamic = ["version"]
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]>=0.165.0",
+    "pydantic[email]>=2.14.4",
+]
+
+[tool.fastapi]
+entrypoint = "src.portageai_cli.main:app"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
