@@ -1,8 +1,7 @@
 from typing import Literal
 
 from fastapi import FastAPI
-
-from ..simple_agent_ia.main import run_agent
+from portageai.main import run_agent
 
 app = FastAPI()
 
