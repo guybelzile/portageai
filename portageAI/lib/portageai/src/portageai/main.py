@@ -150,7 +150,7 @@ def _step_token_usage(data: dict, provider: str, step: int) -> StepTokenUsage:
         if input_tokens is not None and output_tokens is not None:
             total_tokens = input_tokens + output_tokens
     step_usage["total_tokens"] = total_tokens
-    return step_usage
+    return StepTokenUsage(**step_usage)
 
 
 def _agent_response(
@@ -246,7 +246,7 @@ def run_agent(
         )
     os.chdir(source_path.resolve())
 
-    messages = [
+    messages: list[dict[str, object]] = [
         {
             "role": "user",
             "content": goal
@@ -398,8 +398,8 @@ def run_agent(
                 )
                 continue
 
-            tool_name = function.get("name")
-            raw_arguments = function.get("arguments")
+            tool_name = str(function.get("name"))
+            raw_arguments = str(function.get("arguments"))
             try:
                 tool_input = json.loads(raw_arguments)
                 if not isinstance(tool_input, dict):
