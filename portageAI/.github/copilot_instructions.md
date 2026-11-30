@@ -10,10 +10,11 @@
 
 ## Structure et qualité du code
 
-- Respecter la structure existante sous `src/` et les responsabilités de chaque module; garder les routes HTTP dans `src/api/` et la logique d'agent dans `src/simple_agent_ia/`.
+- Respecter la structure existante sous `src/` et les responsabilités de chaque module; garder les routes HTTP dans `cli/src/portageai_cli` et la logique d'agent dans `portageai/src/portageai`.
 - Préférer des changements ciblés, des annotations de types et les conventions déjà présentes.
 - Ne pas ajouter de dépendance ou de nouvelle couche d'abstraction sans nécessité.
 - Ne jamais ajouter de clés API ni d'autres secrets au code ou aux fichiers suivis par Git.
+- Écrire les tests en pytest regroupé en objet
 
 ## Programmation orientée objet
 

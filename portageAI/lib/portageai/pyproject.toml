@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "pydantic[email]>=2.14.4",
     "requests>=2.34.2",
 ]
 
@@ -14,7 +15,11 @@ where = ["src"]
 [tool.setuptools.dynamic]
 version = {attr = "portageai.__version__"}
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
