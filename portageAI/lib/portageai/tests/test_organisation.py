@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from uuid import NAMESPACE_DNS, UUID, uuid4, uuid5
 
@@ -263,3 +264,62 @@ class TestUser:
         )
 
         assert organisation.users[0].uid == uid
+
+
+class TestJsonStorage:
+    @staticmethod
+    def write_config(tmp_path, data_directory):
+        config_path = tmp_path / "config.json"
+        config_path.write_text(
+            json.dumps({"data_directory": data_directory}),
+            encoding="utf-8",
+        )
+        return config_path
+
+    def test_loads_organisations_and_users_from_configured_directory(self, tmp_path):
+        data_directory = tmp_path / "organisation-data"
+        data_directory.mkdir()
+        organisation = Organisation(
+            name="Example",
+            namespace_dsn="example.com",
+            users=[User(email="user@example.com")],
+        )
+        (data_directory / "example.json").write_text(
+            organisation.model_dump_json(),
+            encoding="utf-8",
+        )
+        config_path = self.write_config(tmp_path, "organisation-data")
+
+        organisations = Organisation.load_organisations(config_path)
+        users = User.load_users(config_path)
+
+        assert organisations == [organisation]
+        assert users == organisation.users
+        assert isinstance(organisations[0], Organisation)
+        assert isinstance(users[0], User)
+
+    def test_ignores_non_json_files(self, tmp_path):
+        data_directory = tmp_path / "organisation-data"
+        data_directory.mkdir()
+        (data_directory / "notes.txt").write_text("not JSON", encoding="utf-8")
+        config_path = self.write_config(tmp_path, "organisation-data")
+
+        assert Organisation.load_organisations(config_path) == []
+
+    def test_missing_data_directory_raises_file_not_found(self, tmp_path):
+        config_path = self.write_config(tmp_path, "missing")
+
+        with pytest.raises(FileNotFoundError):
+            Organisation.load_organisations(config_path)
+
+    def test_invalid_organisation_json_raises_validation_error(self, tmp_path):
+        data_directory = tmp_path / "organisation-data"
+        data_directory.mkdir()
+        (data_directory / "invalid.json").write_text(
+            '{"name": "Invalid", "namespace_dsn": "localhost"}',
+            encoding="utf-8",
+        )
+        config_path = self.write_config(tmp_path, "organisation-data")
+
+        with pytest.raises(ValidationError):
+            Organisation.load_organisations(config_path)

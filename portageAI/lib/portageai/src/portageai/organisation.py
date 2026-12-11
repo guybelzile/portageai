@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from pathlib import Path
 from uuid import NAMESPACE_DNS, UUID, uuid4, uuid5
 
 from pydantic import (
@@ -10,6 +11,26 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+
+class JsonStorageConfig(BaseModel):
+    data_directory: Path
+
+
+def _configured_data_directory(config_file: str | Path) -> Path:
+    config_path = Path(config_file)
+    config = JsonStorageConfig.model_validate_json(
+        config_path.read_text(encoding="utf-8")
+    )
+    data_directory = config.data_directory
+    if not data_directory.is_absolute():
+        data_directory = config_path.parent / data_directory
+
+    if not data_directory.is_dir():
+        if data_directory.exists():
+            raise NotADirectoryError(data_directory)
+        raise FileNotFoundError(data_directory)
+    return data_directory
 
 
 class User(BaseModel):
@@ -25,6 +46,14 @@ class User(BaseModel):
     def uid_for_organisation(namespace: UUID, email: EmailStr | str) -> UUID:
         return uuid5(namespace, str(email))
 
+    @classmethod
+    def load_users(cls, config_file: str | Path) -> list["User"]:
+        return [
+            user
+            for organisation in Organisation.load_organisations(config_file)
+            for user in organisation.users
+        ]
+
 
 class Organisation(BaseModel):
     uid: UUID = Field(
@@ -35,6 +64,14 @@ class Organisation(BaseModel):
     namespace_dsn: str = Field(max_length=253)
     users: list[User] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.now)
+
+    @classmethod
+    def load_organisations(cls, config_file: str | Path) -> list["Organisation"]:
+        data_directory = _configured_data_directory(config_file)
+        return [
+            cls.model_validate_json(path.read_text(encoding="utf-8"))
+            for path in sorted(data_directory.glob("*.json"))
+        ]
 
     @model_validator(mode="before")
     @classmethod
