@@ -1,9 +1,10 @@
 from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_DNS, UUID, uuid4, uuid5
 
 import pytest
-from portageai.organisation import Organisation, User
 from pydantic import ValidationError
+
+from portageai.organisation import Organisation, User
 
 
 class TestOrganisation:
@@ -15,10 +16,18 @@ class TestOrganisation:
         assert isinstance(second.uid, UUID)
         assert first.uid != second.uid
 
+    def test_uid_is_uuid5_of_namespace_dsn(self):
+        organisation = Organisation(name="Example", namespace_dsn="example.com")
+
+        assert organisation.uid == uuid5(NAMESPACE_DNS, "example.com")
+
     def test_explicit_values_are_preserved(self):
         uid = uuid4()
         created_at = datetime(2024, 1, 2, 3, 4, 5)
-        users = [uuid4(), uuid4()]
+        users = [
+            User(email="first@example.com"),
+            User(email="second@example.com"),
+        ]
 
         organisation = Organisation(
             uid=uid,
@@ -31,7 +40,9 @@ class TestOrganisation:
         assert organisation.uid == uid
         assert organisation.name == "Example"
         assert organisation.namespace_dsn == "example.com"
-        assert organisation.users == users
+        assert [user.email for user in organisation.users] == [
+            user.email for user in users
+        ]
         assert organisation.created_at == created_at
 
     def test_default_values_are_set(self):
@@ -46,6 +57,23 @@ class TestOrganisation:
         assert organisation.users == []
         assert isinstance(organisation.created_at, datetime)
         assert before_creation <= organisation.created_at <= after_creation
+
+    def test_name_is_limited_to_255_characters(self):
+        organisation = Organisation(
+            name="a" * 255,
+            namespace_dsn="example.com",
+        )
+
+        assert len(organisation.name) == 255
+
+        with pytest.raises(ValidationError) as exc_info:
+            Organisation(
+                name="a" * 256,
+                namespace_dsn="example.com",
+            )
+
+        assert exc_info.value.error_count() == 1
+        assert exc_info.value.errors()[0]["loc"] == ("name",)
 
     @pytest.mark.parametrize("field", ["name", "namespace_dsn"])
     def test_required_fields_are_rejected_when_missing(self, field):
@@ -81,6 +109,15 @@ class TestOrganisation:
         assert exc_info.value.error_count() == 1
         assert exc_info.value.errors()[0]["loc"] == ("namespace_dsn",)
         assert exc_info.value.errors()[0]["msg"] == "Value error, namespace_dsn must be a valid domain name"
+
+    def test_namespace_dsn_is_limited_to_253_characters(self):
+        namespace_dsn = ("a" * 63) + "." + ("b" * 63) + "." + ("c" * 63) + "." + ("d" * 62)
+
+        with pytest.raises(ValidationError) as exc_info:
+            Organisation(name="Example", namespace_dsn=namespace_dsn)
+
+        assert exc_info.value.error_count() == 1
+        assert exc_info.value.errors()[0]["loc"] == ("namespace_dsn",)
 
     @pytest.mark.parametrize(
         "namespace_dsn",
@@ -177,3 +214,52 @@ class TestUser:
 
         assert exc_info.value.error_count() == 1
         assert exc_info.value.errors()[0]["loc"] == ("uid",)
+
+    def test_uid_is_deterministic_within_organisation(self):
+        first = Organisation.model_validate(
+            {
+                "name": "Example",
+                "namespace_dsn": "example.com",
+                "users": [{"email": "user@example.com"}],
+            }
+        )
+        repeated = Organisation.model_validate(
+            {
+                "name": "Example",
+                "namespace_dsn": "example.com",
+                "users": [{"email": "user@example.com"}],
+            }
+        )
+        other_organisation = Organisation.model_validate(
+            {
+                "name": "Other",
+                "namespace_dsn": "other.example",
+                "users": [{"email": "user@example.com"}],
+            }
+        )
+
+        assert first.users[0].uid == repeated.users[0].uid
+        assert first.users[0].uid != other_organisation.users[0].uid
+
+    def test_uid_is_deterministic_for_user_instances(self):
+        organisation = Organisation(
+            name="Example",
+            namespace_dsn="example.com",
+            users=[User(email="user@example.com")],
+        )
+
+        assert organisation.users[0].uid == User.uid_for_organisation(
+            organisation.uid, "user@example.com"
+        )
+
+    def test_explicit_user_uid_is_preserved_in_organisation(self):
+        uid = uuid4()
+        organisation = Organisation.model_validate(
+            {
+                "name": "Example",
+                "namespace_dsn": "example.com",
+                "users": [{"uid": uid, "email": "user@example.com"}],
+            }
+        )
+
+        assert organisation.users[0].uid == uid

@@ -14,7 +14,7 @@
 - Préférer des changements ciblés, des annotations de types et les conventions déjà présentes.
 - Ne pas ajouter de dépendance ou de nouvelle couche d'abstraction sans nécessité.
 - Ne jamais ajouter de clés API ni d'autres secrets au code ou aux fichiers suivis par Git.
-- Écrire les tests en pytest regroupé en objet
+- Écrire les tests en pytest regroupés en classe
 
 ## Programmation orientée objet
 
@@ -33,6 +33,5 @@
 
 ## Tests, lint et formatage
 
-- Après une modification, lancer les tests ciblés avec `uv run pytest <chemin_du_test>`; si aucun test pertinent n'existe, lancer la vérification adaptée au changement et signaler ce qui n'a pas été vérifié.
 - Utiliser le linter et le formateur configurés par le projet avant de conclure qu'une modification est prête.
 - Utiliser `uv run ruff check --fix .` et `uv run ruff format --check .` pour normaliser le code source.
