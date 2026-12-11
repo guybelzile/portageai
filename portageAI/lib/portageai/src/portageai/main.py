@@ -1,19 +1,13 @@
 import json
 import os
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import TypedDict
 
 import requests
 
-"""Utility helpers for working with files."""
+from portageai.session import StepTokenUsage, _step_token_usage
 
-class StepTokenUsage(TypedDict):
-    step: int
-    input_tokens: int | None
-    output_tokens: int | None
-    total_tokens: int | None
-    cache_read_input_tokens: NotRequired[int | None]
-    cache_creation_input_tokens: NotRequired[int | None]
+"""Utility helpers for working with files."""
 
 
 class AgentResponse(TypedDict):
@@ -99,65 +93,11 @@ ANTHROPIC_TOOLS_SPEC = [
 ]
 
 
-def _token_count(value: object) -> int | None:
-    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-        return value
-    return None
-
-
-def _step_token_usage(data: dict, provider: str, step: int) -> StepTokenUsage:
-    usage = data.get("usage")
-    if not isinstance(usage, dict):
-        return {
-            "step": step,
-            "input_tokens": None,
-            "output_tokens": None,
-            "total_tokens": None,
-        }
-
-    if provider == "anthropic":
-        cache_read_tokens = _token_count(usage.get("cache_read_input_tokens", 0))
-        cache_creation_tokens = _token_count(
-            usage.get("cache_creation_input_tokens", 0)
-        )
-        input_tokens = _token_count(usage.get("input_tokens"))
-        if (
-            input_tokens is not None
-            and cache_read_tokens is not None
-            and cache_creation_tokens is not None
-        ):
-            input_tokens += cache_read_tokens + cache_creation_tokens
-        else:
-            input_tokens = None
-        step_usage = {
-            "step": step,
-            "input_tokens": input_tokens,
-            "output_tokens": _token_count(usage.get("output_tokens")),
-            "cache_read_input_tokens": cache_read_tokens,
-            "cache_creation_input_tokens": cache_creation_tokens,
-        }
-    else:
-        step_usage = {
-            "step": step,
-            "input_tokens": _token_count(usage.get("prompt_tokens")),
-            "output_tokens": _token_count(usage.get("completion_tokens")),
-        }
-
-    total_tokens = _token_count(usage.get("total_tokens"))
-    if total_tokens is None:
-        input_tokens = step_usage["input_tokens"]
-        output_tokens = step_usage["output_tokens"]
-        if input_tokens is not None and output_tokens is not None:
-            total_tokens = input_tokens + output_tokens
-    step_usage["total_tokens"] = total_tokens
-    return StepTokenUsage(**step_usage)
-
-
 def _agent_response(
     result: str,
     step_usage: list[StepTokenUsage],
 ) -> AgentResponse:
-    step_totals = [usage["total_tokens"] for usage in step_usage]
+    step_totals = [usage.total_tokens for usage in step_usage]
     if not step_totals:
         total_tokens = 0
     elif any(token_count is None for token_count in step_totals):

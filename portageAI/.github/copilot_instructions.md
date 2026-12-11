@@ -10,10 +10,11 @@
 
 ## Structure et qualité du code
 
-- Respecter la structure existante sous `src/` et les responsabilités de chaque module; garder les routes HTTP dans `src/api/` et la logique d'agent dans `src/simple_agent_ia/`.
+- Respecter la structure existante sous `src/` et les responsabilités de chaque module; garder les routes HTTP dans `cli/src/portageai_cli` et la logique d'agent dans `portageai/src/portageai`.
 - Préférer des changements ciblés, des annotations de types et les conventions déjà présentes.
 - Ne pas ajouter de dépendance ou de nouvelle couche d'abstraction sans nécessité.
 - Ne jamais ajouter de clés API ni d'autres secrets au code ou aux fichiers suivis par Git.
+- Écrire les tests en pytest regroupés en classe
 
 ## Programmation orientée objet
 
@@ -32,6 +33,5 @@
 
 ## Tests, lint et formatage
 
-- Après une modification, lancer les tests ciblés avec `uv run pytest <chemin_du_test>`; si aucun test pertinent n'existe, lancer la vérification adaptée au changement et signaler ce qui n'a pas été vérifié.
 - Utiliser le linter et le formateur configurés par le projet avant de conclure qu'une modification est prête.
 - Utiliser `uv run ruff check --fix .` et `uv run ruff format --check .` pour normaliser le code source.

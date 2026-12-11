@@ -6,7 +6,6 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi[standard]>=0.165.0",
-    "portageai>0.1.0",
     "pydantic[email]>=2.14.4",
 ]
 
@@ -21,5 +20,6 @@ entrypoint = "src.portageai_cli.main:app"
 
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
