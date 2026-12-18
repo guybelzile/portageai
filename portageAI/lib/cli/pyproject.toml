@@ -18,6 +18,12 @@ version = {attr = "portageai_cli.__version__"}
 [tool.fastapi]
 entrypoint = "src.portageai_cli.main:app"
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+omit = ["*/tests/*"]
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",

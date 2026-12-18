@@ -2,10 +2,9 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic import ValidationError
-
 from portageai.organisation import Organisation, User
 from portageai.session import Session, StepTokenUsage, _step_token_usage, _token_count
+from pydantic import ValidationError
 
 
 class TestSession:
@@ -285,4 +284,3 @@ class TestStepTokenUsage:
             cache_read_input_tokens=None,
             cache_creation_input_tokens=0,
         )
-

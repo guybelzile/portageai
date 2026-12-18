@@ -6,6 +6,7 @@ from typing import TypedDict
 import requests
 
 from portageai.session import StepTokenUsage, _step_token_usage
+from portageai.settings import settings
 
 """Utility helpers for working with files."""
 
@@ -125,9 +126,13 @@ def run_agent(
     if not isinstance(goal, str) or not goal.strip():
         return _agent_response("Error: goal must be a non-empty string.", step_usage)
     if not isinstance(src_path, str) or not src_path.strip():
-        return _agent_response("Error: src_path must be a non-empty string.", step_usage)
+        return _agent_response(
+            "Error: src_path must be a non-empty string.", step_usage
+        )
     if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps < 1:
-        return _agent_response("Error: max_steps must be a positive integer.", step_usage)
+        return _agent_response(
+            "Error: max_steps must be a positive integer.", step_usage
+        )
     if not isinstance(provider, str) or provider.strip().lower() not in {
         "nvidia",
         "anthropic",
@@ -157,12 +162,17 @@ def run_agent(
         ),
     }
     invoke_url, api_key_variable, model = provider_config[provider]
-    api_key = os.getenv(api_key_variable)
-    if not api_key:
+    api_key_setting = {
+        "nvidia": settings.nvidia_api_key,
+        "anthropic": settings.anthropic_api_key,
+        "openai": settings.openai_api_key,
+    }[provider]
+    if api_key_setting is None:
         return _agent_response(
             f"Error: {api_key_variable} environment variable is not set.",
             step_usage,
         )
+    api_key = api_key_setting.get_secret_value()
 
     if provider == "anthropic":
         headers = {
@@ -186,12 +196,7 @@ def run_agent(
         )
     os.chdir(source_path.resolve())
 
-    messages: list[dict[str, object]] = [
-        {
-            "role": "user",
-            "content": goal
-        }
-    ]
+    messages: list[dict[str, object]] = [{"role": "user", "content": goal}]
     for step in range(1, max_steps + 1):
         if provider == "anthropic":
             payload = {
@@ -233,7 +238,9 @@ def run_agent(
                 step_usage,
             )
         except requests.HTTPError as exc:
-            response_text = exc.response.text.strip() if exc.response is not None else ""
+            response_text = (
+                exc.response.text.strip() if exc.response is not None else ""
+            )
             details = f": {response_text}" if response_text else ""
             return _agent_response(
                 f"Error: API returned HTTP {exc.response.status_code if exc.response is not None else 'error'}{details}",

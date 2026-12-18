@@ -33,10 +33,14 @@ def _configured_data_directory(config_file: str | Path) -> Path:
     return data_directory
 
 
+def _write_json(model: BaseModel, file_path: str | Path) -> None:
+    Path(file_path).write_text(model.model_dump_json(indent=2), encoding="utf-8")
+
+
 class User(BaseModel):
     uid: UUID = Field(
         default_factory=uuid4,
-        description="Unique identifier for the organisation; generated from namespace_dsn if provided, otherwise randomly."
+        description="Unique identifier for the organisation; generated from namespace_dsn if provided, otherwise randomly.",
     )
     email: EmailStr
     is_active: bool = True
@@ -54,11 +58,14 @@ class User(BaseModel):
             for user in organisation.users
         ]
 
+    def write_json(self, file_path: str | Path) -> None:
+        _write_json(self, file_path)
+
 
 class Organisation(BaseModel):
     uid: UUID = Field(
         default_factory=uuid4,
-        description="Unique identifier for the organisation; generated from namespace_dsn if provided, otherwise randomly."
+        description="Unique identifier for the organisation; generated from namespace_dsn if provided, otherwise randomly.",
     )
     name: str = Field(max_length=255)
     namespace_dsn: str = Field(max_length=253)
@@ -72,6 +79,9 @@ class Organisation(BaseModel):
             cls.model_validate_json(path.read_text(encoding="utf-8"))
             for path in sorted(data_directory.glob("*.json"))
         ]
+
+    def write_json(self, file_path: str | Path) -> None:
+        _write_json(self, file_path)
 
     @model_validator(mode="before")
     @classmethod
@@ -98,9 +108,7 @@ class Organisation(BaseModel):
         for user in value:
             if isinstance(user, User) and "uid" not in user.model_fields_set:
                 user = user.model_copy(
-                    update={
-                        "uid": User.uid_for_organisation(namespace, user.email)
-                    }
+                    update={"uid": User.uid_for_organisation(namespace, user.email)}
                 )
             elif isinstance(user, dict) and "uid" not in user and "email" in user:
                 user = {
@@ -123,7 +131,9 @@ class Organisation(BaseModel):
             len(labels) < 2
             or len(domain) > 253
             or any(
-                not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                not re.fullmatch(
+                    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label
+                )
                 for label in labels
             )
         ):
